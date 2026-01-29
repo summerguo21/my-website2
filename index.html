@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幸运大转盘 - 红白定制版</title>
+    <style>
+        :root {
+            --primary-red: #D32F2F;
+            --primary-white: #FFFFFF;
+            --bg-color: #fdf2f2;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: var(--primary-red);
+            margin-top: 20px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* 布局容器 */
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 40px;
+            padding: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        /* 转盘区域 */
+        .wheel-section {
+            position: relative;
+            width: 500px;
+            height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            border-radius: 50%;
+            box-shadow: 0 10px 25px rgba(211, 47, 47, 0.3);
+            border: 10px solid var(--primary-white);
+            transition: transform 4s cubic-bezier(0.25, 0.1, 0.25, 1);
+        }
+
+        /* 指针 */
+        .pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #FFD700; /* 金色指针 */
+            z-index: 10;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        }
+
+        /* 控制区域 */
+        .controls {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-top: 5px solid var(--primary-red);
+        }
+
+        h3 { margin: 0 0 10px 0; color: var(--text-color); }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            resize: vertical;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        small { color: #666; display: block; margin-bottom: 5px; }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-spin {
+            background-color: var(--primary-red);
+            color: white;
+            font-size: 20px;
+            width: 100%;
+            margin-top: 10px;
+            box-shadow: 0 4px 0 #b71c1c;
+        }
+
+        .btn-spin:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #b71c1c;
+        }
+
+        .btn-spin:disabled {
+            background-color: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .btn-update {
+            background-color: #333;
+            color: white;
+        }
+
+        .btn-update:hover { background-color: #555; }
+
+        /* 弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            animation: popIn 0.3s ease;
+            border: 4px solid var(--primary-red);
+        }
+
+        .winner-text {
+            font-size: 28px;
+            color: var(--primary-red);
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 850px) {
+            .wheel-section { width: 350px; height: 350px; }
+            canvas { width: 350px; height: 350px; }
+            .container { flex-direction: column; align-items: center; }
+            .controls { width: 90%; max-width: 350px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎉 幸运大转盘</h1>
+
+    <div class="container">
+        <div class="wheel-section">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas" width="500" height="500"></canvas>
+        </div>
+
+        <div class="controls">
+            <h3>⚙️ 奖项设置</h3>
+            <small>输入奖品名称，用换行或逗号分隔</small>
+            <textarea id="prizeInput">
+炸鸡卡
+糖果券
+蛋糕券
+华特币10枚
+五抽一卡
+华特币5枚
+再转一次 
+            </textarea>
+            <button class="btn-update" onclick="updateWheel()">刷新转盘</button>
+            <hr style="border:0; border-top:1px solid #eee; width:100%; margin:15px 0;">
+            <button class="btn-spin" id="spinBtn" onclick="spin()">开始抽奖!</button>
+        </div>
+    </div>
+
+    <div id="resultModal" class="modal" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h2>✨ 恭喜您获得 ✨</h2>
+            <div class="winner-text" id="winnerText">奖品名称</div>
+            <button class="btn-update" onclick="closeModal()">确定</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const prizeInput = document.getElementById('prizeInput');
+        
+        let prizes = [];
+        let startAngle = 0;
+        let arc = 0;
+        let spinTimeout = null;
+        let spinAngleStart = 0;
+        let spinTime = 0;
+        let spinTimeTotal = 0;
+        let isSpinning = false;
+
+        // 初始化
+        function init() {
+            updateWheel();
+        }
+
+        // 解析输入框并更新转盘
+        function updateWheel() {
+            if(isSpinning) return;
+            const text = prizeInput.value;
+            // 支持换行或中文逗号、英文逗号分隔
+            prizes = text.split(/[\n,，]/).filter(p => p.trim() !== "").map(p => p.trim());
+            
+            if (prizes.length === 0) {
+                prizes = ["请添加奖品"];
+            }
+            
+            arc = Math.PI * 2 / prizes.length;
+            drawWheel();
+        }
+
+        // 绘制转盘
+        function drawWheel() {
+            if (canvas.getContext) {
+                const outsideRadius = 240;
+                const textRadius = 170;
+                const insideRadius = 0;
+
+                ctx.clearRect(0, 0, 500, 500);
+
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 2;
+
+                ctx.font = 'bold 18px Helvetica, Arial';
+
+                for(let i = 0; i < prizes.length; i++) {
+                    const angle = startAngle + i * arc;
+                    
+                    // 红白交替配色
+                    // 偶数是红色，奇数是白色
+                    if (i % 2 === 0) {
+                        ctx.fillStyle = "#D32F2F"; // 红
+                    } else {
+                        ctx.fillStyle = "#FFFFFF"; // 白
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(250, 250, outsideRadius, angle, angle + arc, false);
+                    ctx.arc(250, 250, insideRadius, angle + arc, angle, true);
+                    ctx.stroke();
+                    ctx.fill();
+
+                    ctx.save();
+                    
+                    // 绘制文字
+                    if (i % 2 === 0) {
+                        ctx.fillStyle = "white"; // 红色背景白字
+                    } else {
+                        ctx.fillStyle = "#D32F2F"; // 白色背景红字
+                    }
+                    
+                    ctx.translate(250 + Math.cos(angle + arc / 2) * textRadius, 
+                                  250 + Math.sin(angle + arc / 2) * textRadius);
+                    ctx.rotate(angle + arc / 2 + Math.PI / 2);
+                    const text = prizes[i];
+                    // 处理过长文字
+                    if(text.length > 8) {
+                         ctx.fillText(text.substring(0,8) + "..", -ctx.measureText(text.substring(0,8)+"..").width / 2, 0);
+                    } else {
+                        ctx.fillText(text, -ctx.measureText(text).width / 2, 0);
+                    }
+                    
+                    ctx.restore();
+                }
+                
+                // 绘制中心圆装饰
+                ctx.beginPath();
+                ctx.arc(250, 250, 40, 0, Math.PI*2);
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fill();
+                ctx.lineWidth = 5;
+                ctx.strokeStyle = "#D32F2F";
+                ctx.stroke();
+                
+                // 中心文字
+                ctx.fillStyle = "#D32F2F";
+                ctx.font = "bold 16px Arial";
+                ctx.fillText("Start", 250 - ctx.measureText("Start").width/2, 255);
+            }
+        }
+
+        // 开始旋转逻辑
+        function spin() {
+            if(isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+            
+            spinAngleStart = Math.random() * 10 + 10; // 初始速度
+            spinTime = 0;
+            spinTimeTotal = Math.random() * 3000 + 4000; // 旋转总时间 4-7秒
+            rotateWheel();
+        }
+
+        function rotateWheel() {
+            spinTime += 30;
+            if(spinTime >= spinTimeTotal) {
+                stopRotateWheel();
+                return;
+            }
+            
+            // 缓动算法
+            const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+            startAngle += (spinAngle * Math.PI / 180);
+            drawWheel();
+            spinTimeout = requestAnimationFrame(rotateWheel);
+        }
+
+        function stopRotateWheel() {
+            cancelAnimationFrame(spinTimeout);
+            
+            const degrees = startAngle * 180 / Math.PI + 90;
+            const arcd = arc * 180 / Math.PI;
+            const index = Math.floor((360 - degrees % 360) / arcd);
+            
+            ctx.save();
+            ctx.font = 'bold 30px Helvetica, Arial';
+            const text = prizes[index];
+            showResult(text);
+            ctx.restore();
+            
+            isSpinning = false;
+            spinBtn.disabled = false;
+        }
+
+        function easeOut(t, b, c, d) {
+            const ts = (t/=d)*t;
+            const tc = ts*t;
+            return b+c*(tc + -3*ts + 3*t);
+        }
+
+        // 结果弹窗逻辑
+        const modal = document.getElementById('resultModal');
+        const winnerText = document.getElementById('winnerText');
+
+        function showResult(text) {
+            winnerText.innerText = text;
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        // 启动
+        init();
+
+    </script>
+</body>
+</html>
